@@ -1,0 +1,160 @@
+-- Advanced Fly Script with Draggable UI + Speed Slider
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local root = character:WaitForChild("HumanoidRootPart")
+
+local flying = false
+local flySpeed = 80
+
+local move = {
+	forward = 0,
+	back = 0,
+	left = 0,
+	right = 0,
+	up = 0,
+	down = 0
+}
+
+-- UI
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0,220,0,140)
+frame.Position = UDim2.new(0,20,0,20)
+frame.BackgroundColor3 = Color3.fromRGB(40,40,40)
+frame.Active = true
+frame.Draggable = true
+frame.Parent = gui
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,0,0,30)
+title.BackgroundTransparency = 1
+title.Text = "Fly Controls"
+title.TextColor3 = Color3.new(1,1,1)
+title.Parent = frame
+
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(0.8,0,0,35)
+button.Position = UDim2.new(0.1,0,0,35)
+button.Text = "Fly: OFF"
+button.BackgroundColor3 = Color3.fromRGB(255,0,0)
+button.TextColor3 = Color3.new(1,1,1)
+button.Parent = frame
+
+-- Speed Label
+local speedLabel = Instance.new("TextLabel")
+speedLabel.Size = UDim2.new(1,0,0,20)
+speedLabel.Position = UDim2.new(0,0,0,75)
+speedLabel.BackgroundTransparency = 1
+speedLabel.Text = "Speed: 80"
+speedLabel.TextColor3 = Color3.new(1,1,1)
+speedLabel.Parent = frame
+
+-- Slider background
+local slider = Instance.new("Frame")
+slider.Size = UDim2.new(0.8,0,0,10)
+slider.Position = UDim2.new(0.1,0,0,100)
+slider.BackgroundColor3 = Color3.fromRGB(80,80,80)
+slider.Parent = frame
+
+-- Slider knob
+local knob = Instance.new("Frame")
+knob.Size = UDim2.new(0,10,0,20)
+knob.Position = UDim2.new(0.5,-5,-0.5,0)
+knob.BackgroundColor3 = Color3.fromRGB(0,170,255)
+knob.Parent = slider
+
+local dragging = false
+
+knob.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = true
+	end
+end)
+
+UIS.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = false
+	end
+end)
+
+UIS.InputChanged:Connect(function(input)
+	if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+		local percent = math.clamp((input.Position.X - slider.AbsolutePosition.X) / slider.AbsoluteSize.X,0,1)
+
+		knob.Position = UDim2.new(percent,-5,-0.5,0)
+
+		flySpeed = math.floor(20 + percent * 180)
+		speedLabel.Text = "Speed: "..flySpeed
+	end
+end)
+
+-- Key detection
+UIS.InputBegan:Connect(function(input, gp)
+	if gp then return end
+
+	if input.KeyCode == Enum.KeyCode.W then move.forward = 1 end
+	if input.KeyCode == Enum.KeyCode.S then move.back = 1 end
+	if input.KeyCode == Enum.KeyCode.A then move.left = 1 end
+	if input.KeyCode == Enum.KeyCode.D then move.right = 1 end
+	if input.KeyCode == Enum.KeyCode.E then move.up = 1 end
+	if input.KeyCode == Enum.KeyCode.Q then move.down = 1 end
+end)
+
+UIS.InputEnded:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.W then move.forward = 0 end
+	if input.KeyCode == Enum.KeyCode.S then move.back = 0 end
+	if input.KeyCode == Enum.KeyCode.A then move.left = 0 end
+	if input.KeyCode == Enum.KeyCode.D then move.right = 0 end
+	if input.KeyCode == Enum.KeyCode.E then move.up = 0 end
+	if input.KeyCode == Enum.KeyCode.Q then move.down = 0 end
+end)
+
+-- Fly loop
+RunService.RenderStepped:Connect(function()
+	if flying and root then
+
+		local cam = workspace.CurrentCamera
+		local direction =
+			(cam.CFrame.LookVector * (move.forward - move.back)) +
+			(cam.CFrame.RightVector * (move.right - move.left)) +
+			Vector3.new(0, move.up - move.down, 0)
+
+		root.Velocity = direction * flySpeed
+	end
+end)
+
+-- Toggle fly
+button.MouseButton1Click:Connect(function()
+
+	flying = not flying
+
+	if flying then
+		button.Text = "Fly: ON"
+		button.BackgroundColor3 = Color3.fromRGB(0,200,0)
+		humanoid.PlatformStand = true
+	else
+		button.Text = "Fly: OFF"
+		button.BackgroundColor3 = Color3.fromRGB(255,0,0)
+		humanoid.PlatformStand = false
+		root.Velocity = Vector3.zero
+	end
+
+end)
+
+-- Respawn support
+player.CharacterAdded:Connect(function(char)
+
+	character = char
+	humanoid = char:WaitForChild("Humanoid")
+	root = char:WaitForChild("HumanoidRootPart")
+
+end)
